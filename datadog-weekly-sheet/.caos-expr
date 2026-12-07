@@ -42,4 +42,4 @@ The sheet must be shared with the service account's email as an editor.
 @param [site] Datadog site: datadoghq.com (default), datadoghq.eu, us3.datadoghq.com, us5.datadoghq.com, ap1.datadoghq.com, ddog-gov.com.
 @request-id
 END
-curry --base:@@=git+https://github.com/softmax-universe/caos?rev=5a02a2c1ed33b42d6cfb9776ac1eddbbe6a02808&dir=std/go --worker1:@=worker.go --help=$HELP
+curry --base:@@=git+https://github.com/softmax-universe/caos?rev=23fc38bebee083dae9dcc22c327a8f9bb692072a&dir=std/go --worker1:@=worker.go --help=$HELP
