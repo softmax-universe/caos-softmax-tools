@@ -1,0 +1,45 @@
+# datadog-weekly-sheet: fill a Google Sheet with weekly values of Datadog metric
+# queries. A consumer tool: it is std/go (pinned below to a caos commit) with
+# this directory's worker curried on, so nothing of caos is committed here.
+#
+# SECRETS. Three secrets are read from /secret, none from arguments:
+#   datadog-api-key, datadog-app-key, google-service-account
+# A reader approves this tool with `caos-cli secrets-push` (reader:@@= naming
+# datadog-weekly-sheet in this repository). See README.md.
+HELP=<<END
+Fill a Google Sheet with one value per Datadog metric query per ISO week.
+
+Sheet layout (first tab unless `sheet` says otherwise):
+  row 1     headers. Column A is anything (say "query"). An optional column
+            headed "agg" holds a per-row aggregation. Every header that looks
+            like 2026-W49 is a week column. Other headers are left alone.
+  rows 2..  column A is a Datadog metric query, such as
+            avg:system.cpu.user{service:caos}  (no leading # ; a row whose
+            query starts with # is skipped).
+
+A week is Monday 00:00 UTC to the next Monday 00:00 UTC (ISO 8601 week number).
+For each row the tool fetches the query over the week and reduces its points
+with the aggregation: avg, sum, min, max, last or count. The query must come
+back as ONE series; add an aggregator or group-by-free scope to make it so.
+The aggregation is over the points Datadog returns at its automatic rollup
+for a week, so `sum` of a rate is not a count: write .as_count() or use
+.rollup(sum) in the query when you need that.
+
+What gets filled: the target week (by default the last COMPLETE week) gets a
+column if the sheet has none, and every blank cell in a COMPLETE week column
+is filled, so adding a header such as 2026-W40 backfills it. Filled cells are
+not touched again unless overwrite=true (target weeks only). The current,
+unfinished week is never written.
+
+The sheet must be shared with the service account's email as an editor.
+
+@param spreadsheet The spreadsheet id or its URL.
+@param [sheet] Tab name. Default Sheet1.
+@param [weeks] Comma-separated target weeks, such as 2026-W48,2026-W49, or last (default).
+@param [agg] Default aggregation: avg (default), sum, min, max, last, count.
+@param [overwrite] true to recompute the target weeks' cells even when filled.
+@param [dry-run] true to fetch and report without writing the sheet.
+@param [site] Datadog site: datadoghq.com (default), datadoghq.eu, us3.datadoghq.com, us5.datadoghq.com, ap1.datadoghq.com, ddog-gov.com.
+@request-id
+END
+curry --base:@@=git+https://github.com/softmax-universe/caos?rev=5a02a2c1ed33b42d6cfb9776ac1eddbbe6a02808&dir=std/go --worker1:@=worker.go --help=$HELP
