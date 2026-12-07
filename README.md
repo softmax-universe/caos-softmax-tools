@@ -1,2 +1,49 @@
 # caos-softmax-tools
-Misc caos tools for Softmax
+
+Misc [caos](https://github.com/softmax-universe/caos) tools for Softmax. Each
+tool is a directory with a `.caos-expr` (its help and its image) and a worker.
+Tools pin caos by commit through a `:@@=` locator, so nothing of caos is
+committed here.
+
+## datadog-weekly-sheet
+
+Fills a Google Sheet with one value per Datadog metric query per ISO week.
+
+| query | agg | 2026-W47 | 2026-W48 |
+|---|---|---|---|
+| `avg:system.cpu.user{service:caos}` | | 12.4 | 15.1 |
+| `sum:caos.jobs.completed{env:production}.as_count()` | sum | 40213 | 38877 |
+
+- Column A: the Datadog query. Optional `agg` column: avg (default), sum, min,
+  max, last, count. Week columns: any header like `2026-W48` (ISO week, Monday
+  00:00 UTC to the next Monday).
+- A run fills the last complete week (adding its column), and every blank cell
+  of every complete week column, so a new header backfills.
+- A query must return one series. Aggregation happens over the points Datadog
+  returns at its automatic rollup for the week.
+
+```
+run_tool(path="<mount>/datadog-weekly-sheet",
+         arguments={"spreadsheet": "<id or URL>", "sheet": "Weekly", "dry-run": "true"})
+```
+
+### Secrets
+
+Secrets travel through caos' secret system (`design/secrets.md` in caos) and are
+read from `/secret`; none is an argument.
+
+| secret | what |
+|---|---|
+| `datadog-api-key` | Datadog API key |
+| `datadog-app-key` | Datadog application key (read access to metrics) |
+| `google-service-account` | JSON key of a Google service account |
+
+Share the sheet with the service account's `client_email` as an editor. Then a
+reader approves this tool for each secret with `caos-cli secrets-push`, with a
+`reader:@@=` naming `datadog-weekly-sheet` in this repository. A grant covers
+the tool's tree as pushed, so push again after the tool's code changes.
+
+### Not yet verified
+
+It builds and runs to the secrets check. It has not run against Datadog or
+Google, which needs the secrets above.
