@@ -18,12 +18,17 @@ Sheet layout (first tab unless `sheet` says otherwise):
             query starts with # is skipped).
 
 A week is Monday 00:00 UTC to the next Monday 00:00 UTC (ISO 8601 week number).
-For each row the tool fetches the query over the week and reduces its points
-with the aggregation: avg, sum, min, max, last or count. The query must come
-back as ONE series; add an aggregator or group-by-free scope to make it so.
-The aggregation is over the points Datadog returns at its automatic rollup
-for a week, so `sum` of a rate is not a count: write .as_count() or use
-.rollup(sum) in the query when you need that.
+A row says two things, each once. The query says WHAT: the metric, its scope,
+and how its machines or tags combine into one series (the leading sum: or
+avg:). The aggregation says how the WEEK becomes one number:
+  avg   the mean over the week
+  sum   the total, for a count metric such as requests served
+  min   the lowest sample
+  max   the highest sample
+  last  the mean of the last hour that has data
+The tool applies the aggregation itself, by adding an hourly rollup of that
+method to every metric in the query, so a query must not contain .rollup(...).
+The query must come back as ONE series.
 
 What gets filled: the target week (by default the last COMPLETE week) gets a
 column if the sheet has none, and every blank cell in a COMPLETE week column
@@ -36,7 +41,7 @@ The sheet must be shared with the service account's email as an editor.
 @param spreadsheet The spreadsheet id or its URL.
 @param [sheet] Tab name. Default Sheet1.
 @param [weeks] Comma-separated target weeks, such as 2026-W48,2026-W49, or last (default).
-@param [agg] Default aggregation: avg (default), sum, min, max, last, count.
+@param [agg] Default aggregation: avg (default), sum, min, max, last.
 @param [overwrite] true to recompute the target weeks' cells even when filled.
 @param [dry-run] true to fetch and report without writing the sheet.
 @param [site] Datadog site: datadoghq.com (default), datadoghq.eu, us3.datadoghq.com, us5.datadoghq.com, ap1.datadoghq.com, ddog-gov.com.
