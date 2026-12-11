@@ -9,12 +9,14 @@ committed here.
 
 Fills a Google Sheet with one value per Datadog metric query per ISO week.
 
-| query | agg | 2026-W47 | 2026-W48 |
-|---|---|---|---|
-| `avg:system.cpu.user{service:caos}` | | 12.4 | 15.1 |
-| `sum:caos.git.writes.count{service:caos}` | sum | 40213 | 38877 |
+| description | query | agg | 2026-W47 | 2026-W48 |
+|---|---|---|---|---|
+| CPU in user mode | `avg:system.cpu.user{service:caos}` | | 12.4 | 15.1 |
+| Git writes | `sum:caos.git.writes.count{service:caos}` | sum | 40213 | 38877 |
 
-- Column A: the Datadog query. It says what to measure and how machines
+- Columns are found by their row 1 header, in any order; a column with any
+  other header (such as `description`) is left alone.
+- `query` column: the Datadog query. It says what to measure and how machines
   combine (the leading `sum:` or `avg:`). Optional `agg` column: how the week
   becomes one number: avg (default), sum, min, max, last. Week columns: any
   header like `2026-W48` (ISO week, Monday 00:00 UTC to the next Monday).

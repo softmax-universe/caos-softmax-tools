@@ -1,7 +1,7 @@
 // datadog-weekly-sheet's worker. Docs live in the sibling `.caos-expr` HELP.
 //
-// Reads Datadog metric queries from column A of a Google Sheet and writes, per
-// ISO week column, one aggregated value per query. Secrets, under /secret:
+// Reads Datadog metric queries from the `query` column of a Google Sheet and
+// writes, per ISO week column, one aggregated value per query. Secrets, under /secret:
 //
 //	datadog-api-key, datadog-app-key   sent to the Datadog API host only
 //	google-service-account             the service account's JSON key file
@@ -407,17 +407,21 @@ func main() {
 			writes = append(writes, cellWrite{quoteTab(tab) + "!" + colName(c) + strconv.Itoa(r+1), [][]any{{v}}})
 		}
 
-		// Columns: week labels, the optional agg column, and any new target weeks.
+		// Columns: the queries, week labels, the optional agg column, and any
+		// new target weeks.
 		weekCol := map[string]int{}
-		aggCol := -1
+		queryCol, aggCol := -1, -1
 		for c := range grid[0] {
 			h := cell(0, c)
 			if weekRE.MatchString(h) {
 				weekCol[h] = c
+			} else if strings.EqualFold(h, "query") {
+				queryCol = c
 			} else if strings.EqualFold(h, "agg") {
 				aggCol = c
 			}
 		}
+		w.True(queryCol >= 0, "the tab %q has no column headed \"query\" in row 1", tab)
 		next := len(grid[0])
 		if next < 1 {
 			next = 1
@@ -435,7 +439,7 @@ func main() {
 		var log []string
 		written, failed, skipped := 0, 0, 0
 		for r := 1; r < len(grid); r++ {
-			query := cell(r, 0)
+			query := cell(r, queryCol)
 			if query == "" || strings.HasPrefix(query, "#") {
 				continue
 			}
