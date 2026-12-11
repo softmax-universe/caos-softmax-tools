@@ -10,12 +10,13 @@ HELP=<<END
 Fill a Google Sheet with one value per Datadog metric query per ISO week.
 
 Sheet layout (first tab unless `sheet` says otherwise):
-  row 1     headers. Column A is anything (say "query"). An optional column
-            headed "agg" holds a per-row aggregation. Every header that looks
-            like 2026-W49 is a week column. Other headers are left alone.
-  rows 2..  column A is a Datadog metric query, such as
+  row 1     headers, in any order. The column headed "query" holds the
+            queries. An optional column headed "agg" holds a per-row
+            aggregation. Every header that looks like 2026-W49 is a week
+            column. Other columns (a description, say) are left alone.
+  rows 2..  the query cell is a Datadog metric query, such as
             avg:system.cpu.user{service:caos}  (no leading # ; a row whose
-            query starts with # is skipped).
+            query is blank or starts with # is skipped).
 
 A week is Monday 00:00 UTC to the next Monday 00:00 UTC (ISO 8601 week number).
 A row says two things, each once. The query says WHAT: the metric, its scope,
