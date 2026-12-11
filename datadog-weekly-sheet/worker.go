@@ -54,6 +54,9 @@ var (
 	sheetIDRE = regexp.MustCompile(`^[A-Za-z0-9_-]{20,}$`)
 	sheetURL  = regexp.MustCompile(`^https://docs\.google\.com/spreadsheets/d/([A-Za-z0-9_-]+)`)
 	siteRE    = regexp.MustCompile(`^([a-z0-9]+\.)?(datadoghq\.com|datadoghq\.eu|ddog-gov\.com)$`)
+	// One metric of a query: `sum:name{scope}`, with its group-by and its
+	// .as_count()/.as_rate() when it has them. A rollup goes after all of it.
+	termRE = regexp.MustCompile(`[a-z0-9]+:[A-Za-z_][A-Za-z0-9_.]*\{[^}]*\}(?:\s*by\s*\{[^}]*\})?(?:\.as_(?:count|rate)\(\))?`)
 )
 
 var client = &http.Client{
@@ -123,6 +126,34 @@ func lastCompleteWeek(now time.Time) time.Time {
 
 // ---- aggregation ----------------------------------------------------------
 
+// The week is read as hourly points. Datadog aligns rollup buckets to UNIX
+// time, and a week starts on an hour, so it is exactly 168 whole buckets.
+const bucket = 3600
+
+// hourly gives every metric of `query` an hourly rollup whose method is the
+// row's aggregation, so the week is reduced ONE way: `max` is the highest raw
+// sample and `sum` the total, not a reduction of hourly averages. A query
+// carries no rollup of its own, since a second one could only disagree.
+func hourly(query, how string) (string, error) {
+	if strings.Contains(query, ".rollup(") {
+		return "", errors.New("remove .rollup(...) from the query: the aggregation sets it")
+	}
+	method := how
+	if how == "last" {
+		method = "avg"
+	}
+	terms := 0
+	out := termRE.ReplaceAllStringFunc(query, func(term string) string {
+		terms++
+		return fmt.Sprintf("%s.rollup(%s, %d)", term, method, bucket)
+	})
+	if terms == 0 {
+		return "", errors.New("no metric such as avg:system.cpu.user{service:caos} in the query")
+	}
+	return out, nil
+}
+
+// aggregate reduces a week's hourly points, each already rolled up by `how`.
 func aggregate(points []float64, how string) (float64, error) {
 	if len(points) == 0 {
 		return 0, errors.New("no data points in the week")
@@ -150,10 +181,8 @@ func aggregate(points []float64, how string) (float64, error) {
 		return best, nil
 	case "last":
 		return points[len(points)-1], nil
-	case "count":
-		return float64(len(points)), nil
 	}
-	return 0, fmt.Errorf("aggregation must be avg, sum, min, max, last or count, not %q", how)
+	return 0, fmt.Errorf("aggregation must be avg, sum, min, max or last, not %q", how)
 }
 
 // ---- HTTP -----------------------------------------------------------------
@@ -423,7 +452,11 @@ func main() {
 					skipped++
 					continue
 				}
-				points, err := dd.weekPoints(query, start)
+				rolled, err := hourly(query, how)
+				var points []float64
+				if err == nil {
+					points, err = dd.weekPoints(rolled, start)
+				}
 				var v float64
 				if err == nil {
 					v, err = aggregate(points, how)

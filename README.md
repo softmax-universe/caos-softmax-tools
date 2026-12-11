@@ -12,15 +12,18 @@ Fills a Google Sheet with one value per Datadog metric query per ISO week.
 | query | agg | 2026-W47 | 2026-W48 |
 |---|---|---|---|
 | `avg:system.cpu.user{service:caos}` | | 12.4 | 15.1 |
-| `sum:caos.jobs.completed{env:production}.as_count()` | sum | 40213 | 38877 |
+| `sum:caos.git.writes.count{service:caos}` | sum | 40213 | 38877 |
 
-- Column A: the Datadog query. Optional `agg` column: avg (default), sum, min,
-  max, last, count. Week columns: any header like `2026-W48` (ISO week, Monday
-  00:00 UTC to the next Monday).
+- Column A: the Datadog query. It says what to measure and how machines
+  combine (the leading `sum:` or `avg:`). Optional `agg` column: how the week
+  becomes one number: avg (default), sum, min, max, last. Week columns: any
+  header like `2026-W48` (ISO week, Monday 00:00 UTC to the next Monday).
+- The tool applies `agg` by adding an hourly rollup of that method to each
+  metric in the query, so `max` is the highest sample of the week and `sum` the
+  total. A query must not contain `.rollup(...)`.
 - A run fills the last complete week (adding its column), and every blank cell
   of every complete week column, so a new header backfills.
-- A query must return one series. Aggregation happens over the points Datadog
-  returns at its automatic rollup for the week.
+- A query must return one series.
 
 ```
 run_tool(path="<mount>/datadog-weekly-sheet",
