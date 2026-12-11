@@ -23,8 +23,12 @@ Fills a Google Sheet with one value per Datadog metric query per ISO week.
 - The tool applies `agg` by adding an hourly rollup of that method to each
   metric in the query, so `max` is the highest sample of the week and `sum` the
   total. A query must not contain `.rollup(...)`.
-- A run fills the last complete week (adding its column), and every blank cell
-  of every complete week column, so a new header backfills.
+- A run recomputes the current week and the last complete week (adding their
+  columns). The current week's cell is the value so far, replaced each run;
+  the first run after a week ends writes its final value. Name other weeks in
+  `weeks` to recompute them instead.
+- It also fills every blank cell of any other complete week column, so a new
+  header backfills.
 - A query must return one series.
 
 ```
