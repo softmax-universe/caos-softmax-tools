@@ -31,19 +31,21 @@ The tool applies the aggregation itself, by adding an hourly rollup of that
 method to every metric in the query, so a query must not contain .rollup(...).
 The query must come back as ONE series.
 
-What gets filled: the target week (by default the last COMPLETE week) gets a
-column if the sheet has none, and every blank cell in a COMPLETE week column
-is filled, so adding a header such as 2026-W40 backfills it. Filled cells are
-not touched again unless overwrite=true (target weeks only). The current,
-unfinished week is never written.
+What gets filled. The target weeks get a column if the sheet has none, and
+their cells are RECOMPUTED on every run. By default they are the current week
+and the last complete one: the current week's cell holds the value so far and
+is replaced each run, and the first run after a week ends replaces its last
+partial value with the final one. In any other week column, only a COMPLETE
+week's blank cells are filled, so adding a header such as 2026-W40 backfills
+it and a filled cell there is not touched again. To recompute an older week,
+name it in `weeks`.
 
 The sheet must be shared with the service account's email as an editor.
 
 @param spreadsheet The spreadsheet id or its URL.
 @param [sheet] Tab name. Default Sheet1.
-@param [weeks] Comma-separated target weeks, such as 2026-W48,2026-W49, or last (default).
+@param [weeks] Comma-separated target weeks to recompute: labels such as 2026-W48, last (the last complete week) or current (the week in progress). Default last,current.
 @param [agg] Default aggregation: avg (default), sum, min, max, last.
-@param [overwrite] true to recompute the target weeks' cells even when filled.
 @param [dry-run] true to fetch and report without writing the sheet.
 @param [site] Datadog site: datadoghq.com (default), datadoghq.eu, us3.datadoghq.com, us5.datadoghq.com, ap1.datadoghq.com, ddog-gov.com.
 @request-id

@@ -369,20 +369,27 @@ func main() {
 		w.True(err == nil, "agg: %v", err)
 		site := argOr("site", "datadoghq.com")
 		w.True(siteRE.MatchString(site), "site must be one of the Datadog sites, not %q", site)
-		overwrite := argOr("overwrite", "") == "true"
 		dryRun := argOr("dry-run", "") == "true"
 
 		now := time.Now().UTC()
 		last := lastCompleteWeek(now)
+		current := last.AddDate(0, 0, 7)
+		// The target weeks are recomputed on every run. By default they are the
+		// week in progress, whose value so far is replaced each time, and the
+		// one before it, so that a week's last partial value is replaced by its
+		// final one on the first run after it ends.
 		var targets []string
-		for _, l := range strings.Split(argOr("weeks", "last"), ",") {
+		for _, l := range strings.Split(argOr("weeks", "last,current"), ",") {
 			l = strings.TrimSpace(l)
-			if l == "last" {
+			switch l {
+			case "last":
 				l = weekLabel(last)
+			case "current":
+				l = weekLabel(current)
 			}
 			start, err := parseWeek(l)
 			w.True(err == nil, "weeks: %v", err)
-			w.True(!start.After(last), "weeks: %s has not finished yet (last complete week is %s)", l, weekLabel(last))
+			w.True(!start.After(current), "weeks: %s has not started yet (the current week is %s)", l, weekLabel(current))
 			targets = append(targets, l)
 		}
 
@@ -449,12 +456,19 @@ func main() {
 			}
 			for label, c := range weekCol {
 				start, err := parseWeek(label)
-				if err != nil || start.After(last) { // not a week, or unfinished
+				if err != nil {
 					continue
 				}
-				if cell(r, c) != "" && !(overwrite && isTarget[label]) {
-					skipped++
-					continue
+				if !isTarget[label] {
+					// Any other column is only backfilled: a complete week's
+					// blank cells.
+					if start.After(last) {
+						continue
+					}
+					if cell(r, c) != "" {
+						skipped++
+						continue
+					}
 				}
 				rolled, err := hourly(query, how)
 				var points []float64
